@@ -6,7 +6,6 @@
   <title>SIMULASI ULANGAN - Pilihan Ganda & Esai</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <!-- PDF.js untuk merender Catatan.pdf agar selalu bisa di-scroll di semua perangkat/browser -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     body {
@@ -38,7 +37,7 @@
       color: #22d3ee;
       font-weight: 900;
       animation: blinkCaret 0.9s infinite;
-      margin: 0 -1px;
+      margin-left: 1px;
     }
   </style>
 </head>
@@ -246,9 +245,8 @@
     let isGameRunning = false;
     let jedaTombolTimeout = null;
 
-    // State terisolasi per slot peserta (0..3)
+    // State terisolasi per slot peserta (0..3); kursor selalu di akhir teks
     let essayBuffers = ["", "", "", ""];
-    let cursorPositions = [0, 0, 0, 0];
     let keyboardModes = ["abc", "abc", "abc", "abc"]; // 'abc' | 'num' | 'sym'
     let shiftStates = [false, false, false, false];
     let feedbackMsgs = ["", "", "", ""];
@@ -400,7 +398,6 @@
       }
     }
 
-    // Merender semua halaman Catatan.pdf ke dalam container yang bisa di-scroll mulus
     async function loadCatatanPDF() {
       const btnLanjut = document.getElementById("btnLanjutSesi");
       if (btnLanjut) btnLanjut.classList.add("hidden");
@@ -458,7 +455,7 @@
 
         jadwalkanMunculTombolLanjut();
       } catch (err) {
-        console.warn("Fallback ke iframe/embed PDF:", err);
+        console.warn("Fallback ke iframe PDF:", err);
         statusEl.classList.add("hidden");
         pagesContainer.innerHTML = `
           <div class="w-full h-[65vh] rounded-xl overflow-hidden border border-slate-700 bg-white">
@@ -675,7 +672,6 @@
 
       isGameRunning = true;
       essayBuffers = ["", "", "", ""];
-      cursorPositions = [0, 0, 0, 0];
       keyboardModes = ["abc", "abc", "abc", "abc"];
       shiftStates = [false, false, false, false];
       feedbackMsgs = ["", "", "", ""];
@@ -740,35 +736,28 @@
         .replace(/"/g, "&quot;");
     }
 
+    // Tanda "|" selalu berada tepat di belakang tulisan yang sudah diketik
     function renderEssayWithCaretHtml(slotIdx) {
       const raw = essayBuffers[slotIdx] || "";
-      const pos = Math.max(0, Math.min(cursorPositions[slotIdx] || 0, raw.length));
-      cursorPositions[slotIdx] = pos;
-
       if (raw.length === 0) {
-        return `<span class="typing-caret">|</span><span class="text-slate-500 italic">Ketik jawaban esai di sini...</span>`;
+        return `<span class="text-slate-500 italic">Ketik jawaban esai...</span><span class="typing-caret">|</span>`;
       }
-
-      const before = raw.slice(0, pos);
-      const after = raw.slice(pos);
-
-      return `${escapeHtml(before)}<span class="typing-caret">|</span>${escapeHtml(after)}`;
+      return `${escapeHtml(raw)}<span class="typing-caret">|</span>`;
     }
 
-    function insertAtCursor(slotIdx, textToInsert) {
-      const raw = essayBuffers[slotIdx] || "";
-      const pos = Math.max(0, Math.min(cursorPositions[slotIdx] || 0, raw.length));
-      essayBuffers[slotIdx] = raw.slice(0, pos) + textToInsert + raw.slice(pos);
-      cursorPositions[slotIdx] = pos + textToInsert.length;
+    function appendToEnd(slotIdx, textToAppend) {
+      essayBuffers[slotIdx] = (essayBuffers[slotIdx] || "") + textToAppend;
     }
 
-    function backspaceAtCursor(slotIdx) {
+    function deleteLastChar(slotIdx) {
       const raw = essayBuffers[slotIdx] || "";
-      const pos = Math.max(0, Math.min(cursorPositions[slotIdx] || 0, raw.length));
-      if (pos > 0) {
-        essayBuffers[slotIdx] = raw.slice(0, pos - 1) + raw.slice(pos);
-        cursorPositions[slotIdx] = pos - 1;
+      if (raw.length > 0) {
+        essayBuffers[slotIdx] = raw.slice(0, -1);
       }
+    }
+
+    function clearAllText(slotIdx) {
+      essayBuffers[slotIdx] = "";
     }
 
     function buildIsolatedKeyboardHtml(slotIdx) {
@@ -786,14 +775,13 @@
 
       return `
         <div class="kb-container bg-slate-950/90 border border-slate-700 rounded-xl p-1.5 space-y-1 shrink-0" data-owner-slot="${slotIdx}">
-          <div class="flex gap-0.5 w-full">
+          <div class="flex gap-0.5 w-full items-center">
             <button type="button" data-slot="${slotIdx}" data-kb-mode="abc" class="kb-mode-btn px-1.5 py-0.5 rounded text-[9px] font-black border ${mode === 'abc' ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-slate-300 border-slate-700'}">ABC</button>
             <button type="button" data-slot="${slotIdx}" data-kb-mode="num" class="kb-mode-btn px-1.5 py-0.5 rounded text-[9px] font-black border ${mode === 'num' ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-slate-300 border-slate-700'}">123</button>
             <button type="button" data-slot="${slotIdx}" data-kb-mode="sym" class="kb-mode-btn px-1.5 py-0.5 rounded text-[9px] font-black border ${mode === 'sym' ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-slate-300 border-slate-700'}">!@#</button>
             ${mode === "abc" ? `<button type="button" data-slot="${slotIdx}" class="kb-shift-btn px-1.5 py-0.5 rounded text-[9px] font-black border ${isShift ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-800 text-slate-300 border-slate-700'}">⇧</button>` : ""}
-            <button type="button" data-slot="${slotIdx}" class="kb-left-btn bg-slate-800 hover:bg-slate-700 text-cyan-300 px-1.5 py-0.5 rounded text-[9px] font-bold border border-slate-700" title="Geser kursor ke kiri">◀</button>
-            <button type="button" data-slot="${slotIdx}" class="kb-right-btn bg-slate-800 hover:bg-slate-700 text-cyan-300 px-1.5 py-0.5 rounded text-[9px] font-bold border border-slate-700" title="Geser kursor ke kanan">▶</button>
-            <button type="button" data-slot="${slotIdx}" class="kb-backspace-btn ml-auto bg-rose-900/70 hover:bg-rose-800 text-rose-200 px-2 py-0.5 rounded text-[9px] font-bold border border-rose-700/60">⌫</button>
+            <button type="button" data-slot="${slotIdx}" class="kb-backspace-btn ml-auto bg-rose-900/70 hover:bg-rose-800 text-rose-200 px-1.5 py-0.5 rounded text-[9px] font-bold border border-rose-700/60" title="Hapus huruf terakhir">⌫</button>
+            <button type="button" data-slot="${slotIdx}" class="kb-clear-all-btn bg-red-950/90 hover:bg-red-800 text-red-200 px-1.5 py-0.5 rounded text-[9px] font-bold border border-red-700/70" title="Hapus semua tulisan">🗑 Semua</button>
           </div>
 
           <div class="space-y-0.5">
@@ -865,7 +853,7 @@
         } else {
           interactionHtml = `
             <div class="flex flex-col gap-1 mt-1 shrink-0 pt-1 border-t border-slate-700/60">
-              <div id="essayPreview_${slotIdx}" data-slot="${slotIdx}" class="essay-preview whitespace-pre-wrap break-words bg-slate-950/90 border border-cyan-500/50 rounded-xl px-2.5 py-1.5 text-[11px] text-white min-h-[44px] max-h-[64px] overflow-y-auto custom-scroll leading-snug cursor-text">
+              <div id="essayPreview_${slotIdx}" class="whitespace-pre-wrap break-words bg-slate-950/90 border border-cyan-500/50 rounded-xl px-2.5 py-1.5 text-[11px] text-white min-h-[44px] max-h-[64px] overflow-y-auto custom-scroll leading-snug">
                 ${renderEssayWithCaretHtml(slotIdx)}
               </div>
               ${buildIsolatedKeyboardHtml(slotIdx)}
@@ -908,24 +896,12 @@
         }, { passive: false });
       });
 
-      document.querySelectorAll(".essay-preview").forEach(box => {
-        box.addEventListener("pointerdown", (e) => {
-          const slotIdx = parseInt(box.getAttribute("data-slot"), 10);
-          const raw = essayBuffers[slotIdx] || "";
-          const rect = box.getBoundingClientRect();
-          const relX = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
-          const approxPos = Math.round((relX / Math.max(rect.width, 1)) * raw.length);
-          cursorPositions[slotIdx] = Math.max(0, Math.min(raw.length, approxPos));
-          updateEssayPreviewOnly(slotIdx);
-        });
-      });
-
       document.querySelectorAll(".kb-char-btn").forEach(btn => {
         btn.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
           const ch = decodeURIComponent(btn.getAttribute("data-kb-char"));
-          insertAtCursor(slotIdx, ch);
+          appendToEnd(slotIdx, ch);
           if (shiftStates[slotIdx] && keyboardModes[slotIdx] === "abc") {
             shiftStates[slotIdx] = false;
           }
@@ -938,7 +914,7 @@
         btn.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
-          insertAtCursor(slotIdx, " ");
+          appendToEnd(slotIdx, " ");
           playSound(450, 0.04);
           updateEssayPreviewOnly(slotIdx);
         }, { passive: false });
@@ -948,29 +924,8 @@
         btn.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
-          insertAtCursor(slotIdx, "\n");
+          appendToEnd(slotIdx, "\n");
           playSound(480, 0.05);
-          updateEssayPreviewOnly(slotIdx);
-        }, { passive: false });
-      });
-
-      document.querySelectorAll(".kb-left-btn").forEach(btn => {
-        btn.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
-          cursorPositions[slotIdx] = Math.max(0, (cursorPositions[slotIdx] || 0) - 1);
-          playSound(400, 0.03);
-          updateEssayPreviewOnly(slotIdx);
-        }, { passive: false });
-      });
-
-      document.querySelectorAll(".kb-right-btn").forEach(btn => {
-        btn.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
-          const len = (essayBuffers[slotIdx] || "").length;
-          cursorPositions[slotIdx] = Math.min(len, (cursorPositions[slotIdx] || 0) + 1);
-          playSound(420, 0.03);
           updateEssayPreviewOnly(slotIdx);
         }, { passive: false });
       });
@@ -979,8 +934,18 @@
         btn.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
-          backspaceAtCursor(slotIdx);
+          deleteLastChar(slotIdx);
           playSound(320, 0.04);
+          updateEssayPreviewOnly(slotIdx);
+        }, { passive: false });
+      });
+
+      document.querySelectorAll(".kb-clear-all-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
+          clearAllText(slotIdx);
+          playSound(240, 0.08);
           updateEssayPreviewOnly(slotIdx);
         }, { passive: false });
       });
@@ -1119,7 +1084,6 @@
 
       feedbackMsgs[slotIdx] = customFeedback;
       essayBuffers[slotIdx] = "";
-      cursorPositions[slotIdx] = 0;
       keyboardModes[slotIdx] = "abc";
       shiftStates[slotIdx] = false;
 
