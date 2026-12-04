@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIMULASI ULANGAN - Pilihan Ganda & Esai</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    body {
+      background: radial-gradient(circle at center, #1e1b4b 0%, #0f172a 100%);
+    }
+    button {
+      touch-action: manipulation;
+      transition: background-color 0.12s ease, transform 0.1s ease, box-shadow 0.12s ease;
+    }
+    button:active {
+      transform: scale(0.96);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #1e293b; border-radius: 2px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 2px; }
+
+    .glass-card {
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+  </style>
+</head>
+<body class="text-white font-sans select-none overflow-hidden h-screen w-screen flex flex-col">
+
+  <!-- AUDIO BACKSOUND GAME (LOOP) -->
+  <audio id="bgm" loop preload="auto">
+    <source src="lagu.mp3" type="audio/mpeg">
+  </audio>
+
+  <!-- AUDIO POPUP HASIL SESI (TANPA LOOP) -->
+  <audio id="popupSound" preload="auto">
+    <source src="sound.mp3" type="audio/mpeg">
+  </audio>
+
+  <!-- MODAL LOGIN -->
+  <div id="loginModal" class="fixed inset-0 bg-slate-950/95 z-50 hidden flex-col items-center justify-center p-6">
+    <div class="glass-card p-8 rounded-2xl max-w-md w-full text-center space-y-6 shadow-2xl shadow-indigo-500/20">
+      <h2 class="text-3xl font-black bg-gradient-to-r from-yellow-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent">🔒 LOGIN SIMULASI ULANGAN</h2>
+      <p class="text-slate-300 text-sm">Masukkan password untuk mulai menggunakan aplikasi</p>
+
+      <div class="space-y-4">
+        <input type="password" id="passwordInput" placeholder="Masukkan Password" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white text-center text-lg focus:outline-none focus:border-cyan-400 transition shadow-inner" onkeydown="if(event.key === 'Enter') prosesLogin()">
+        <button onclick="prosesLogin()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xl py-3 rounded-xl shadow-lg shadow-cyan-500/30">
+          MASUK 🚀
+        </button>
+      </div>
+      <p id="loginError" class="text-red-400 text-xs hidden font-bold">Password salah! Silakan coba lagi.</p>
+    </div>
+  </div>
+
+  <!-- MODAL CATATAN MATERI -->
+  <div id="materiModal" class="fixed inset-0 bg-slate-950/95 z-40 flex flex-col p-6 md:p-8 overflow-y-auto">
+    <div class="grid grid-cols-3 items-center max-w-5xl mx-auto w-full mb-4">
+      <div class="flex items-center">
+        <button onclick="logoutApp()" class="bg-red-600/80 hover:bg-red-600 text-white font-bold px-3 py-2 rounded-xl text-sm shadow flex items-center gap-1 border border-red-500/30">
+          🚪 Logout
+        </button>
+      </div>
+      <h1 class="text-2xl md:text-3xl font-black tracking-wider bg-gradient-to-r from-yellow-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent text-center">SIMULASI ULANGAN</h1>
+      <div class="flex justify-end">
+        <button onclick="bukaModalNilaiSheet()" class="bg-blue-600/80 hover:bg-blue-600 text-white font-bold px-4 py-2 rounded-xl text-sm shadow border border-blue-500/30">
+          📊 Rekap Nilai
+        </button>
+      </div>
+    </div>
+
+    <div id="kontenCatatan" class="glass-card p-6 rounded-2xl max-w-5xl w-full mx-auto space-y-4 text-base leading-relaxed shadow-xl">
+      <div class="text-center text-slate-400 py-8 animate-pulse">
+        ⏳ Memuat catatan materi dari database Spreadsheet...
+      </div>
+    </div>
+
+    <div class="flex justify-center gap-4 mt-6">
+      <button id="btnLanjutSesi" onclick="bukaPersiapanSesi()" class="hidden bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-slate-950 font-extrabold text-xl px-8 py-4 rounded-2xl shadow-xl shadow-green-500/20">
+        LANJUT KE PERSIAPAN SESI 🚀
+      </button>
+      <button onclick="initData()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm px-4 py-2 rounded-xl border border-slate-700">
+        🔄 Muat Ulang Data
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL LIHAT REKAP NILAI -->
+  <div id="modalNilaiSheet" class="fixed inset-0 bg-slate-950/95 z-50 hidden flex-col items-center justify-center p-6 overflow-y-auto">
+    <h2 class="text-3xl font-black text-yellow-400 mb-1">📊 REKAPITULASI NILAI SPREADSHEET</h2>
+    <p class="text-slate-400 mb-4 text-sm">Data nilai, soal terjawab, dan timer siswa yang tersimpan di server</p>
+
+    <div id="jpgContentSheet" class="glass-card p-6 rounded-2xl w-full max-w-4xl max-h-[60vh] overflow-y-auto mb-6 shadow-2xl">
+      <h3 class="jpg-title hidden text-xl font-bold text-black mb-4 text-center">REKAPITULASI NILAI - SIMULASI ULANGAN</h3>
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-slate-700 text-yellow-400 sticky top-0 bg-slate-900">
+            <th class="p-3">Pos</th>
+            <th class="p-3">Nama Siswa</th>
+            <th class="p-3">Nilai</th>
+            <th class="p-3">Soal Terjawab</th>
+            <th class="p-3">Timer</th>
+          </tr>
+        </thead>
+        <tbody id="tabelNilaiBody">
+          <tr><td colspan="5" class="p-4 text-center text-slate-400">Memuat rekap nilai dari server...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex gap-4">
+      <button onclick="cetakJPGSheet()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-6 py-3 rounded-xl shadow-lg">
+        🖼️ Cetak JPG
+      </button>
+      <button onclick="tutupModalNilaiSheet()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg border border-slate-700">
+        Tutup ❌
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL PERSIAPAN SESI -->
+  <div id="persiapanModal" class="fixed inset-0 bg-slate-950/95 z-40 hidden flex-col items-center justify-center p-8">
+    <div class="glass-card p-8 rounded-2xl max-w-2xl w-full text-center space-y-6 shadow-2xl shadow-cyan-500/10">
+      <h2 id="infoSesiTitle" class="text-3xl font-black text-yellow-400">SESI 1 - BERSIAP</h2>
+      <p class="text-slate-300 text-sm">Daftar peserta pada sesi ini (masing-masing memiliki panel soal & keyboard terpisah):</p>
+
+      <div id="listSiswaPersiapan" class="grid grid-cols-2 gap-3 text-lg font-bold"></div>
+
+      <button onclick="mulaiGameSesiIni()" class="w-full bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-2xl py-4 rounded-xl shadow-lg shadow-cyan-500/20">
+        MULAI SESI SEKARANG 🏁
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL HASIL PERINGKAT SESI -->
+  <div id="hasilSesiModal" class="fixed inset-0 bg-slate-950/95 z-40 hidden flex-col items-center justify-center p-6">
+    <div class="glass-card p-6 md:p-8 rounded-2xl max-w-2xl w-full text-center space-y-5 shadow-2xl">
+      <div>
+        <h2 id="judulHasilSesi" class="text-3xl font-black text-yellow-400">🏆 HASIL SESI 1 🏆</h2>
+        <p class="text-slate-400 text-sm mt-1">Peringkat peserta berdasarkan jumlah jawaban benar & waktu</p>
+      </div>
+
+      <div id="listHasilSesi" class="space-y-2.5 text-left"></div>
+
+      <button id="btnLanjutDariHasil" onclick="lanjutSetelahHasilSesi()" class="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-slate-950 font-black text-xl py-4 rounded-xl shadow-lg">
+        LANJUT KE SESI BERIKUTNYA ➡️
+      </button>
+    </div>
+  </div>
+
+  <!-- CONTAINER UTAMA -->
+  <div id="gameContainer" class="h-full flex flex-col justify-between p-2 flex-1 overflow-hidden">
+    <!-- Header Atas -->
+    <div class="glass-card px-4 py-2 rounded-xl flex justify-between items-center shrink-0 border border-slate-700/80 shadow-md">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+        <h2 class="text-sm font-black text-yellow-400 tracking-wide" id="infoSesiHeader">Sesi 1</h2>
+      </div>
+      <div class="text-2xl font-black tracking-widest text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]" id="timer">06:00</div>
+      <div class="flex items-center gap-2">
+        <button onclick="triggerResetGame()" class="btn-reset-game bg-red-600/80 hover:bg-red-600 text-white text-[11px] px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1 shadow border border-red-500/30">
+          🔄 Reset
+        </button>
+        <button onclick="toggleFullScreen()" id="fs-btn" class="bg-emerald-600/80 hover:bg-emerald-600 text-white text-[11px] px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1 shadow border border-emerald-500/30">
+          🖥️ Full Layar
+        </button>
+      </div>
+    </div>
+
+    <!-- Papan Skor Ringkas 4 Peserta -->
+    <div id="scoreStrip" class="grid grid-cols-4 gap-2 my-1.5 shrink-0"></div>
+
+    <!-- Grid 4 Panel Peserta (Soal PG / Esai + Keyboard Virtual Masing-Masing) -->
+    <div id="questionGrid" class="grid grid-cols-4 gap-2 flex-1 pb-1 overflow-hidden min-h-0"></div>
+  </div>
+
+  <!-- MODAL LEADERBOARD -->
+  <div id="leaderboardModal" class="fixed inset-0 bg-slate-950/95 z-50 hidden flex-col items-center justify-center p-6 overflow-y-auto">
+    <h1 class="text-3xl font-black text-yellow-400 mb-1 text-center">🏆 PAPAN PERINGKAT AKHIR 🏆</h1>
+    <p class="text-slate-400 mb-4 text-sm text-center">Peringkat berdasarkan Skor Tertinggi & Waktu Tercepat</p>
+
+    <div id="jpgContent" class="glass-card p-6 rounded-2xl w-full max-w-4xl max-h-[60vh] overflow-y-auto mb-6 shadow-2xl">
+      <h3 class="jpg-title hidden text-xl font-bold text-black mb-4 text-center">HASIL PERINGKAT SIMULASI ULANGAN</h3>
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-slate-700 text-yellow-400 sticky top-0 bg-slate-900">
+            <th class="p-3">Pos</th>
+            <th class="p-3">Nama Siswa</th>
+            <th class="p-3">Soal Terjawab</th>
+            <th class="p-3">Nilai Akhir</th>
+            <th class="p-3">Waktu Pengerjaan</th>
+          </tr>
+        </thead>
+        <tbody id="leaderboardBody"></tbody>
+      </table>
+    </div>
+
+    <div class="flex gap-4">
+      <button onclick="cetakJPG()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-6 py-3 rounded-xl shadow-lg">
+        🖼️ Cetak JPG
+      </button>
+      <button onclick="triggerResetGame()" class="btn-reset-game bg-red-600 hover:bg-red-500 text-white font-bold px-6 py-3 rounded-xl shadow-lg">
+        🔄 Reset Game
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwjpY7wRi6eQBQDvqpcwEFgPKWF5jbXygWBPXmSnEqaX2ThHJpXodXiYtzL1g1iBQ9l4w/exec";
+
+    let bankSoal = [];
+    let semuaSiswa = [];
+    let siswaAntrean = [];
+    let pemainAktif = [];
+    let sesiKe = 1;
+    let timerInterval = null;
+    let waktuDetik = 360; // 6 Menit
+    let hasilSemuaSesi = [];
+    let kelompokSementara = [];
+    let isGameRunning = false;
+    let jedaTombolTimeout = null;
+
+    // Penyimpanan state terpisah per slot peserta (0..3) agar tidak saling bentrok
+    let essayBuffers = ["", "", "", ""];
+    let keyboardModes = ["abc", "abc", "abc", "abc"]; // 'abc' | 'num' | 'sym'
+    let shiftStates = [false, false, false, false];
+    let feedbackMsgs = ["", "", "", ""];
+
+    const SLOT_THEME = [
+      { label: "Peserta 1", accent: "text-cyan-400", border: "border-cyan-500/60", badge: "bg-cyan-500/20 text-cyan-300" },
+      { label: "Peserta 2", accent: "text-emerald-400", border: "border-emerald-500/60", badge: "bg-emerald-500/20 text-emerald-300" },
+      { label: "Peserta 3", accent: "text-amber-400", border: "border-amber-500/60", badge: "bg-amber-500/20 text-amber-300" },
+      { label: "Peserta 4", accent: "text-fuchsia-400", border: "border-fuchsia-500/60", badge: "bg-fuchsia-500/20 text-fuchsia-300" }
+    ];
+
+    const KB_ROWS = {
+      abc: [
+        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+        ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+        ["z", "x", "c", "v", "b", "n", "m"]
+      ],
+      num: [
+        ["1", "2", "3", "4", "5"],
+        ["6", "7", "8", "9", "0"],
+        ["+", "-", "*", "/", "="]
+      ],
+      sym: [
+        [".", ",", "?", "!", ":"],
+        [";", "'", "\"", "(", ")"],
+        ["@", "#", "%", "&", "_"]
+      ]
+    };
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const bgm = document.getElementById("bgm");
+    const popupSound = document.getElementById("popupSound");
+
+    function playSound(freq, duration) {
+      try {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = freq;
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playTungSound() {
+      playSound(300, 0.15);
+    }
+
+    function startBGM() {
+      try {
+        bgm.load();
+        bgm.currentTime = 0;
+        bgm.volume = 0.8;
+        bgm.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    function stopBGM() {
+      try {
+        bgm.pause();
+        bgm.currentTime = 0;
+      } catch (e) {}
+    }
+
+    function playPopupSound() {
+      try {
+        popupSound.pause();
+        popupSound.currentTime = 0;
+        popupSound.loop = false;
+        popupSound.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    function stopPopupSound() {
+      try {
+        popupSound.pause();
+        popupSound.currentTime = 0;
+      } catch (e) {}
+    }
+
+    function toggleFullScreen() {
+      const fsBtn = document.getElementById("fs-btn");
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+        fsBtn.innerHTML = `🗗 Normal`;
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+        fsBtn.innerHTML = `🖥️ Full Layar`;
+      }
+    }
+
+    function jadwalkanMunculTombolLanjut() {
+      const btnLanjut = document.getElementById("btnLanjutSesi");
+      if (!btnLanjut) return;
+      btnLanjut.classList.add("hidden");
+      clearTimeout(jedaTombolTimeout);
+      jedaTombolTimeout = setTimeout(() => {
+        btnLanjut.classList.remove("hidden");
+      }, 3000);
+    }
+
+    function checkLogin() {
+      const isLoggedIn = localStorage.getItem("isLoggedIn");
+      const loginModal = document.getElementById("loginModal");
+      if (isLoggedIn === "true") {
+        loginModal.classList.add("hidden");
+        loginModal.classList.remove("flex");
+        initData();
+      } else {
+        loginModal.classList.remove("hidden");
+        loginModal.classList.add("flex");
+      }
+    }
+
+    function prosesLogin() {
+      const pass = document.getElementById("passwordInput").value;
+      const errorEl = document.getElementById("loginError");
+      if (pass === "hana") {
+        localStorage.setItem("isLoggedIn", "true");
+        document.getElementById("loginModal").classList.remove("flex");
+        document.getElementById("loginModal").classList.add("hidden");
+        document.getElementById("passwordInput").value = "";
+        errorEl.classList.add("hidden");
+        initData();
+      } else {
+        errorEl.classList.remove("hidden");
+        playSound(200, 0.2);
+      }
+    }
+
+    function logoutApp() {
+      if (confirm("Apakah Anda yakin ingin logout?")) {
+        localStorage.removeItem("isLoggedIn");
+        location.reload();
+      }
+    }
+
+    async function loadCatatan() {
+      const btnLanjut = document.getElementById("btnLanjutSesi");
+      if (btnLanjut) btnLanjut.classList.add("hidden");
+      clearTimeout(jedaTombolTimeout);
+
+      const container = document.getElementById("kontenCatatan");
+      container.innerHTML = `<div class="text-center text-slate-400 py-8 animate-pulse">⏳ Memuat catatan materi dari database Spreadsheet...</div>`;
+
+      try {
+        let resCatatan = await fetch(API_URL + "?action=getCatatan&t=" + Date.now());
+        let dataCatatan = await resCatatan.json();
+
+        if (!dataCatatan || dataCatatan.length === 0) {
+          container.innerHTML = `<div class="text-center text-yellow-400 py-6">Belum ada data catatan di Sheet 'Catatan'.</div>`;
+          jadwalkanMunculTombolLanjut();
+          return;
+        }
+
+        let html = "";
+        dataCatatan.forEach(item => {
+          html += `
+            <div class="mb-4">
+              <h2 class="text-2xl font-extrabold text-yellow-400 mb-2">${item.judul || ""}</h2>
+              <div class="whitespace-pre-line text-slate-100">${item.isi || ""}</div>
+            </div>
+          `;
+        });
+        html += `<p class="text-yellow-300 font-semibold italic text-center mt-6">Silakan pelajari materi di atas dengan teliti sebelum sesi dimulai!</p>`;
+        container.innerHTML = html;
+        jadwalkanMunculTombolLanjut();
+      } catch (err) {
+        container.innerHTML = `<div class="text-center text-red-400 py-6">Gagal memuat catatan dari server. Pastikan fungsi <b>getCatatan</b> sudah ditambahkan di Google Apps Script.</div>`;
+        jadwalkanMunculTombolLanjut();
+      }
+    }
+
+    async function initData() {
+      loadCatatan();
+
+      try {
+        let resSiswa = await fetch(API_URL + "?action=getSiswa&t=" + Date.now());
+        semuaSiswa = await resSiswa.json();
+
+        let resSoal = await fetch(API_URL + "?action=getSoal&t=" + Date.now());
+        let rawSoal = await resSoal.json();
+
+        bankSoal = rawSoal;
+      } catch (err) {
+        console.log("Gagal memuat data dari Spreadsheet.", err);
+      }
+
+      if (!semuaSiswa || semuaSiswa.length === 0) {
+        alert("Data siswa di Sheet 'Nama' kosong atau sudah memiliki nilai semua di Sheet 'Nilai'!");
+      } else {
+        siswaAntrean = [...semuaSiswa].sort(() => Math.random() - 0.5);
+      }
+    }
+
+    checkLogin();
+
+    async function bukaModalNilaiSheet() {
+      const modal = document.getElementById("modalNilaiSheet");
+      const tbody = document.getElementById("tabelNilaiBody");
+      tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Memuat rekap nilai dari server...</td></tr>`;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+
+      try {
+        let res = await fetch(API_URL + "?action=getRekapNilai&t=" + Date.now());
+        let rekapData = await res.json();
+
+        tbody.innerHTML = "";
+        if (!rekapData || rekapData.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data nilai yang tersimpan di Spreadsheet.</td></tr>`;
+          return;
+        }
+
+        rekapData.forEach((row, idx) => {
+          tbody.innerHTML += `
+            <tr class="border-b border-slate-700">
+              <td class="p-3 font-bold">${idx + 1}</td>
+              <td class="p-3 font-semibold text-cyan-300">${row.nama}</td>
+              <td class="p-3">${row.nilai}</td>
+              <td class="p-3">${row.soal}</td>
+              <td class="p-3 text-slate-400">${row.timer}</td>
+            </tr>
+          `;
+        });
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-red-400">Gagal memuat data dari Spreadsheet. Periksa koneksi atau URL API Anda.</td></tr>`;
+      }
+    }
+
+    function tutupModalNilaiSheet() {
+      const modal = document.getElementById("modalNilaiSheet");
+      modal.classList.remove("flex");
+      modal.classList.add("hidden");
+    }
+
+    function prosesDownloadJPG(elementId, namaFile) {
+      if (typeof html2canvas === "undefined") {
+        alert("Library gambar masih dimuat. Silakan coba beberapa saat lagi.");
+        return;
+      }
+
+      const originalEl = document.getElementById(elementId);
+      const clone = originalEl.cloneNode(true);
+
+      clone.classList.remove("max-h-[60vh]", "overflow-y-auto", "bg-slate-800", "border-slate-700", "shadow-2xl", "glass-card");
+      clone.style.position = "fixed";
+      clone.style.left = "-9999px";
+      clone.style.top = "0";
+      clone.style.width = "900px";
+      clone.style.maxHeight = "none";
+      clone.style.overflow = "visible";
+      clone.style.backgroundColor = "#ffffff";
+      clone.style.color = "#0f172a";
+      clone.style.padding = "28px";
+
+      const titleEl = clone.querySelector(".jpg-title");
+      if (titleEl) {
+        titleEl.classList.remove("hidden");
+        titleEl.style.color = "#0f172a";
+      }
+
+      const theadTr = clone.querySelector("thead tr");
+      if (theadTr) {
+        theadTr.classList.remove("bg-slate-900", "text-yellow-400", "border-slate-700", "sticky");
+        theadTr.style.backgroundColor = "#e2e8f0";
+        theadTr.style.color = "#0f172a";
+        theadTr.style.borderBottom = "2px solid #334155";
+      }
+
+      clone.querySelectorAll("tbody tr").forEach((tr, i) => {
+        tr.classList.remove("border-slate-700");
+        tr.style.borderBottom = "1px solid #cbd5e1";
+        if (i % 2 === 1) tr.style.backgroundColor = "#f8fafc";
+      });
+
+      clone.querySelectorAll("td, th").forEach(cell => {
+        cell.classList.remove("text-cyan-300", "text-slate-400", "text-yellow-400");
+        cell.style.color = "#0f172a";
+      });
+
+      document.body.appendChild(clone);
+
+      html2canvas(clone, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true
+      }).then(canvas => {
+        const link = document.createElement("a");
+        link.download = namaFile;
+        link.href = canvas.toDataURL("image/jpeg", 0.95);
+        link.click();
+        document.body.removeChild(clone);
+      }).catch(() => {
+        document.body.removeChild(clone);
+        alert("Gagal menyimpan gambar JPG.");
+      });
+    }
+
+    function cetakJPGSheet() {
+      prosesDownloadJPG("jpgContentSheet", "Rekap_Nilai_Spreadsheet.jpg");
+    }
+
+    function bukaPersiapanSesi() {
+      stopBGM();
+      stopPopupSound();
+      if (kelompokSementara.length === 0) {
+        if (siswaAntrean.length === 0) {
+          alert("Semua antrean siswa habis! Menampilkan papan peringkat akhir.");
+          tampilkanLeaderboard();
+          return;
+        }
+        kelompokSementara = siswaAntrean.splice(0, 4);
+      }
+
+      if (bankSoal.length === 0) {
+        alert("Peringatan: Bank soal dari Sheet 'Soal' belum termuat.");
+      }
+
+      document.getElementById("materiModal").classList.add("hidden");
+      document.getElementById("infoSesiTitle").innerText = `SESI ${sesiKe} - BERSIAP`;
+
+      renderListPersiapan();
+
+      document.getElementById("persiapanModal").classList.remove("hidden");
+      document.getElementById("persiapanModal").classList.add("flex");
+    }
+
+    function renderListPersiapan() {
+      const listContainer = document.getElementById("listSiswaPersiapan");
+      listContainer.innerHTML = "";
+
+      kelompokSementara.forEach((nama, idx) => {
+        const theme = SLOT_THEME[idx];
+        listContainer.innerHTML += `
+          <div class="bg-slate-800 p-2.5 rounded-lg flex items-center gap-2 border-l-4 ${theme.border} shadow">
+            <button onclick="skipSiswa(${idx})" class="bg-red-500 hover:bg-red-600 text-white text-xs font-bold px-2.5 py-1.5 rounded shadow shrink-0">
+              Skip
+            </button>
+            <div class="flex flex-col text-left min-w-0 flex-grow">
+              <span class="text-white font-bold truncate text-sm">${nama}</span>
+              <span class="text-[10px] ${theme.accent}">${theme.label}</span>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function skipSiswa(index) {
+      let siswaDiSkip = kelompokSementara[index];
+
+      let dataAbsen = [{
+        nama: siswaDiSkip,
+        skorAkhir: "Absen",
+        tampilSkor: "Absen",
+        soalTerjawabFormat: "0/0",
+        waktuDetik: 0,
+        totalJawab: 0
+      }];
+
+      kirimKeSpreadsheet(dataAbsen);
+
+      if (siswaAntrean.length > 0) {
+        kelompokSementara[index] = siswaAntrean.shift();
+      } else {
+        kelompokSementara.splice(index, 1);
+      }
+
+      renderListPersiapan();
+    }
+
+    function mulaiGameSesiIni() {
+      if (kelompokSementara.length === 0) {
+        alert("Tidak ada siswa aktif untuk sesi ini!");
+        return;
+      }
+
+      isGameRunning = true;
+      essayBuffers = ["", "", "", ""];
+      keyboardModes = ["abc", "abc", "abc", "abc"];
+      shiftStates = [false, false, false, false];
+      feedbackMsgs = ["", "", "", ""];
+
+      document.getElementById("persiapanModal").classList.remove("flex");
+      document.getElementById("persiapanModal").classList.add("hidden");
+
+      pemainAktif = kelompokSementara.map((nama, idx) => {
+        const theme = SLOT_THEME[idx];
+        return {
+          slotIdx: idx,
+          nama: nama,
+          accent: theme.accent,
+          border: theme.border,
+          badge: theme.badge,
+          benar: 0,
+          totalJawab: 0,
+          soalDipakai: [...bankSoal].sort(() => Math.random() - 0.5),
+          soalIndex: 0
+        };
+      });
+
+      document.getElementById("infoSesiHeader").innerText = `Sesi ${sesiKe} • Pilihan Ganda & Esai`;
+      renderScoreStrip();
+      renderSoal();
+      startTimer();
+      startBGM();
+    }
+
+    function renderScoreStrip() {
+      const strip = document.getElementById("scoreStrip");
+      strip.innerHTML = "";
+
+      for (let i = 0; i < 4; i++) {
+        const p = pemainAktif.find(pl => pl.slotIdx === i);
+        const theme = SLOT_THEME[i];
+
+        if (!p) {
+          strip.innerHTML += `
+            <div class="glass-card px-3 py-1.5 rounded-xl border border-slate-800 opacity-50 flex items-center justify-between text-xs">
+              <span class="text-slate-500 font-bold">Slot ${i + 1} Kosong</span>
+              <span class="text-slate-600">-</span>
+            </div>
+          `;
+        } else {
+          strip.innerHTML += `
+            <div class="glass-card px-3 py-1.5 rounded-xl border ${theme.border} flex items-center justify-between gap-2 text-xs">
+              <span class="font-bold ${theme.accent} truncate">${p.nama}</span>
+              <span class="bg-slate-900 px-2 py-0.5 rounded font-black text-white shrink-0 border border-slate-700">
+                Benar: ${p.benar} | Jawab: ${p.totalJawab}
+              </span>
+            </div>
+          `;
+        }
+      }
+    }
+
+    function buildIsolatedKeyboardHtml(slotIdx) {
+      const mode = keyboardModes[slotIdx];
+      const isShift = shiftStates[slotIdx];
+      const rows = KB_ROWS[mode] || KB_ROWS.abc;
+
+      const rowsHtml = rows.map(rowKeys => {
+        const keysHtml = rowKeys.map(k => {
+          const displayKey = (mode === "abc" && isShift) ? k.toUpperCase() : k;
+          return `<button type="button" data-slot="${slotIdx}" data-kb-char="${encodeURIComponent(displayKey)}" class="kb-char-btn bg-slate-800 hover:bg-slate-700 active:bg-cyan-600 text-white font-bold text-[10px] py-1 rounded border border-slate-600/80 flex-1 min-w-0">${displayKey}</button>`;
+        }).join("");
+        return `<div class="flex gap-0.5 w-full">${keysHtml}</div>`;
+      }).join("");
+
+      return `
+        <div class="kb-container bg-slate-950/90 border border-slate-700 rounded-xl p-1.5 space-y-1 shrink-0" data-owner-slot="${slotIdx}">
+          <div class="flex gap-0.5 w-full">
+            <button type="button" data-slot="${slotIdx}" data-kb-mode="abc" class="kb-mode-btn px-1.5 py-0.5 rounded text-[9px] font-black border ${mode === 'abc' ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-slate-300 border-slate-700'}">ABC</button>
+            <button type="button" data-slot="${slotIdx}" data-kb-mode="num" class="kb-mode-btn px-1.5 py-0.5 rounded text-[9px] font-black border ${mode === 'num' ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-slate-300 border-slate-700'}">123</button>
+            <button type="button" data-slot="${slotIdx}" data-kb-mode="sym" class="kb-mode-btn px-1.5 py-0.5 rounded text-[9px] font-black border ${mode === 'sym' ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-slate-300 border-slate-700'}">!@#</button>
+            ${mode === "abc" ? `<button type="button" data-slot="${slotIdx}" class="kb-shift-btn px-1.5 py-0.5 rounded text-[9px] font-black border ${isShift ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-800 text-slate-300 border-slate-700'}">⇧</button>` : ""}
+            <button type="button" data-slot="${slotIdx}" class="kb-backspace-btn ml-auto bg-rose-900/70 hover:bg-rose-800 text-rose-200 px-2 py-0.5 rounded text-[9px] font-bold border border-rose-700/60">⌫ Hapus</button>
+          </div>
+
+          <div class="space-y-0.5">
+            ${rowsHtml}
+          </div>
+
+          <div class="flex gap-1 w-full pt-0.5">
+            <button type="button" data-slot="${slotIdx}" class="kb-space-btn bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] py-1 rounded border border-slate-600 flex-[3]">Spasi</button>
+            <button type="button" data-slot="${slotIdx}" class="kb-enter-btn bg-indigo-800/80 hover:bg-indigo-700 text-indigo-100 font-bold text-[10px] py-1 rounded border border-indigo-600 px-2" title="Paragraf Baru">↵ Enter</button>
+            <button type="button" data-slot="${slotIdx}" class="kb-submit-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px] py-1 px-2.5 rounded shadow">Kirim ✓</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSoal() {
+      const grid = document.getElementById("questionGrid");
+      grid.innerHTML = "";
+
+      for (let slotIdx = 0; slotIdx < 4; slotIdx++) {
+        const theme = SLOT_THEME[slotIdx];
+        const pIdx = pemainAktif.findIndex(pl => pl.slotIdx === slotIdx);
+
+        if (pIdx === -1) {
+          grid.innerHTML += `
+            <div class="glass-card opacity-50 p-3 rounded-2xl border border-slate-800 flex flex-col items-center justify-center text-center h-full">
+              <p class="text-slate-400 font-bold text-xs">Kosong</p>
+            </div>
+          `;
+          continue;
+        }
+
+        const p = pemainAktif[pIdx];
+        const currentSoal = p.soalDipakai[p.soalIndex];
+
+        if (!currentSoal) {
+          grid.innerHTML += `
+            <div class="glass-card p-3 rounded-2xl border ${theme.border} flex flex-col items-center justify-center text-center h-full">
+              <h3 class="font-bold text-white text-sm mb-1">${p.nama}</h3>
+              <p class="text-yellow-400 font-black text-sm">Selesai</p>
+            </div>
+          `;
+          continue;
+        }
+
+        const isEsai = currentSoal.type === "esai";
+        const typeBadge = isEsai
+          ? `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">ESAI</span>`
+          : `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">PG</span>`;
+
+        const fbText = feedbackMsgs[slotIdx];
+        const fbHtml = fbText
+          ? `<div class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-center shrink-0">${fbText}</div>`
+          : "";
+
+        let interactionHtml = "";
+        if (!isEsai) {
+          const opsiHtml = (currentSoal.a || []).map((opt, oIdx) => `
+            <button type="button" data-player="${pIdx}" data-opt="${oIdx}" class="option-btn bg-slate-800 hover:bg-slate-700 active:bg-cyan-600 text-[11px] py-1.5 px-2 rounded-xl text-left w-full border border-slate-700 shadow-sm shrink-0">
+              <span class="font-black text-yellow-400">${String.fromCharCode(65 + oIdx)}.</span> ${opt || ""}
+            </button>
+          `).join("");
+
+          interactionHtml = `
+            <div class="space-y-1 mt-1 shrink-0 pt-1.5 border-t border-slate-700/60">
+              ${opsiHtml}
+            </div>
+          `;
+        } else {
+          const bufVal = essayBuffers[slotIdx] || "";
+          interactionHtml = `
+            <div class="flex flex-col gap-1 mt-1 shrink-0 pt-1 border-t border-slate-700/60">
+              <div id="essayPreview_${slotIdx}" class="whitespace-pre-wrap break-words bg-slate-950/90 border border-slate-600 rounded-xl px-2.5 py-1.5 text-[11px] text-white min-h-[44px] max-h-[64px] overflow-y-auto custom-scroll leading-snug">
+                ${bufVal ? escapeHtml(bufVal) : `<span class="text-slate-500 italic">Ketik jawaban esai lewat keyboard di bawah...</span>`}
+              </div>
+              ${buildIsolatedKeyboardHtml(slotIdx)}
+            </div>
+          `;
+        }
+
+        grid.innerHTML += `
+          <div id="panelPeserta_${slotIdx}" class="glass-card p-2.5 rounded-2xl border ${theme.border} flex flex-col h-full overflow-hidden shadow-lg">
+            <div class="flex items-center justify-between gap-1 mb-1 shrink-0 pb-1 border-b border-slate-700/80">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-extrabold ${theme.accent} truncate">${p.nama}</span>
+                ${typeBadge}
+              </div>
+              <span class="text-[10px] text-slate-300 font-bold shrink-0 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-700">
+                #${p.totalJawab + 1}
+              </span>
+            </div>
+
+            <div class="text-[11px] font-medium leading-snug whitespace-pre-line custom-scroll overflow-y-auto flex-1 min-h-0 pr-1 text-slate-100">
+              ${escapeHtml(currentSoal.q || "")}
+            </div>
+
+            ${fbHtml}
+            ${interactionHtml}
+          </div>
+        `;
+      }
+
+      bindEvents();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function bindEvents() {
+      document.querySelectorAll(".option-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const pIdx = parseInt(btn.getAttribute("data-player"), 10);
+          const oIdx = parseInt(btn.getAttribute("data-opt"), 10);
+          jawabPilihanGanda(pIdx, oIdx);
+        }, { passive: false });
+      });
+
+      document.querySelectorAll(".kb-char-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
+          const ch = decodeURIComponent(btn.getAttribute("data-kb-char"));
+          essayBuffers[slotIdx] = (essayBuffers[slotIdx] || "") + ch;
+          if (shiftStates[slotIdx] && keyboardModes[slotIdx] === "abc") {
+            shiftStates[slotIdx] = false;
+          }
+          playSound(520, 0.04);
+          updateEssayPreviewOnly(slotIdx);
+        }, { passive: false });
+      });
+
+      document.querySelectorAll(".kb-space-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
+          essayBuffers[slotIdx] = (essayBuffers[slotIdx] || "") + " ";
+          playSound(450, 0.04);
+          updateEssayPreviewOnly(slotIdx);
+        }, { passive: false });
+      });
+
+      document.querySelectorAll(".kb-enter-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
+          essayBuffers[slotIdx] = (essayBuffers[slotIdx] || "") + "\n";
+          playSound(480, 0.05);
+          updateEssayPreviewOnly(slotIdx);
+        }, { passive: false });
+      });
+
+      document.querySelectorAll(".kb-backspace-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
+          const cur = essayBuffers[slotIdx] || "";
+          if (cur.length > 0) {
+            essayBuffers[slotIdx] = cur.slice(0, -1);
+            playSound(320, 0.04);
+            updateEssayPreviewOnly(slotIdx);
+          }
+        }, { passive: false });
+      });
+
+      document.querySelectorAll(".kb-mode-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
+          const nextMode = btn.getAttribute("data-kb-mode");
+          keyboardModes[slotIdx] = nextMode;
+          playSound(560, 0.04);
+          renderSoal();
+        }, { passive: false });
+      });
+
+      document.querySelectorAll(".kb-shift-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
+          shiftStates[slotIdx] = !shiftStates[slotIdx];
+          playSound(560, 0.04);
+          renderSoal();
+        }, { passive: false });
+      });
+
+      document.querySelectorAll(".kb-submit-btn").forEach(btn => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const slotIdx = parseInt(btn.getAttribute("data-slot"), 10);
+          submitEsai(slotIdx);
+        }, { passive: false });
+      });
+    }
+
+    function updateEssayPreviewOnly(slotIdx) {
+      const prevEl = document.getElementById(`essayPreview_${slotIdx}`);
+      if (!prevEl) return;
+      const val = essayBuffers[slotIdx] || "";
+      prevEl.innerHTML = val
+        ? escapeHtml(val)
+        : `<span class="text-slate-500 italic">Ketik jawaban esai lewat keyboard di bawah...</span>`;
+      prevEl.scrollTop = prevEl.scrollHeight;
+    }
+
+    function normalizeText(str) {
+      return String(str || "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function advanceQuestionForPlayer(p, slotIdx, isCorrect, customFeedback) {
+      p.totalJawab++;
+      if (isCorrect) {
+        p.benar++;
+        playSound(640, 0.12);
+      } else {
+        playSound(220, 0.2);
+      }
+
+      feedbackMsgs[slotIdx] = customFeedback;
+      essayBuffers[slotIdx] = "";
+      keyboardModes[slotIdx] = "abc";
+      shiftStates[slotIdx] = false;
+
+      p.soalIndex++;
+      if (p.soalIndex >= p.soalDipakai.length) {
+        p.soalDipakai = [...bankSoal].sort(() => Math.random() - 0.5);
+        p.soalIndex = 0;
+      }
+
+      renderScoreStrip();
+      renderSoal();
+    }
+
+    function jawabPilihanGanda(playerIdx, optIdx) {
+      if (!isGameRunning) return;
+      const p = pemainAktif[playerIdx];
+      if (!p) return;
+      const soal = p.soalDipakai[p.soalIndex];
+      if (!soal || soal.type !== "pg") return;
+
+      const benar = (optIdx === soal.c);
+      const fb = benar
+        ? `<span class="text-emerald-400">✓ Benar!</span>`
+        : `<span class="text-rose-400">✗ Kurang tepat</span>`;
+
+      advanceQuestionForPlayer(p, p.slotIdx, benar, fb);
+    }
+
+    function submitEsai(slotIdx) {
+      if (!isGameRunning) return;
+      const pIdx = pemainAktif.findIndex(pl => pl.slotIdx === slotIdx);
+      if (pIdx === -1) return;
+      const p = pemainAktif[pIdx];
+      const soal = p.soalDipakai[p.soalIndex];
+      if (!soal || soal.type !== "esai") return;
+
+      const userAnsNorm = normalizeText(essayBuffers[slotIdx]);
+      const keyAnsNorm = normalizeText(soal.ans);
+
+      if (!userAnsNorm) {
+        feedbackMsgs[slotIdx] = `<span class="text-amber-300">! Isilah jawaban terlebih dahulu</span>`;
+        renderSoal();
+        return;
+      }
+
+      let benar = false;
+      if (keyAnsNorm) {
+        benar = (userAnsNorm === keyAnsNorm) ||
+                (userAnsNorm.length >= 3 && keyAnsNorm.includes(userAnsNorm)) ||
+                (keyAnsNorm.length >= 3 && userAnsNorm.includes(keyAnsNorm));
+      } else {
+        benar = true;
+      }
+
+      const fb = benar
+        ? `<span class="text-emerald-400">✓ Jawaban Esai Tersimpan (Benar)</span>`
+        : `<span class="text-rose-400">✗ Jawaban Esai Tersimpan (Kurang sesuai kunci)</span>`;
+
+      advanceQuestionForPlayer(p, slotIdx, benar, fb);
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      waktuDetik = 360;
+      updateTimerDisplay();
+
+      timerInterval = setInterval(() => {
+        waktuDetik--;
+        updateTimerDisplay();
+
+        if (waktuDetik <= 15 && waktuDetik > 0) {
+          playTungSound();
+        }
+
+        if (waktuDetik <= 0) {
+          clearInterval(timerInterval);
+          akhiriSesi();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      let m = Math.floor(waktuDetik / 60);
+      let s = waktuDetik % 60;
+      let timerEl = document.getElementById("timer");
+      timerEl.innerText = `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+
+      if (waktuDetik <= 15) {
+        timerEl.classList.add("text-red-500", "animate-pulse");
+      } else {
+        timerEl.classList.remove("text-red-500", "animate-pulse");
+      }
+    }
+
+    function akhiriSesi() {
+      clearInterval(timerInterval);
+      stopBGM();
+      isGameRunning = false;
+
+      const durasiSesi = 360 - waktuDetik;
+
+      let dataHasilSesi = pemainAktif.map(p => {
+        return {
+          nama: p.nama,
+          accent: p.accent,
+          benar: p.benar,
+          skorAkhir: p.benar,
+          tampilSkor: `${p.benar} Benar`,
+          soalTerjawabFormat: `${p.benar}/${p.totalJawab}`,
+          waktuDetik: durasiSesi,
+          totalJawab: p.totalJawab
+        };
+      });
+
+      hasilSemuaSesi.push(...dataHasilSesi);
+      kirimKeSpreadsheet(dataHasilSesi);
+
+      kelompokSementara = [];
+      tampilkanPopUpHasilSesi(dataHasilSesi);
+    }
+
+    function tampilkanPopUpHasilSesi(dataSesi) {
+      playPopupSound();
+
+      let rankingSesi = [...dataSesi].sort((a, b) => {
+        if (b.benar !== a.benar) return b.benar - a.benar;
+        if (b.totalJawab !== a.totalJawab) return b.totalJawab - a.totalJawab;
+        return a.waktuDetik - b.waktuDetik;
+      });
+
+      document.getElementById("judulHasilSesi").innerText = `🏆 HASIL SESI ${sesiKe} 🏆`;
+      const listContainer = document.getElementById("listHasilSesi");
+      listContainer.innerHTML = "";
+
+      const medalIcons = ["🥇", "🥈", "🥉", "4️⃣"];
+      const borderColors = [
+        "border-yellow-400 bg-yellow-500/10",
+        "border-slate-300 bg-slate-400/10",
+        "border-amber-600 bg-amber-600/10",
+        "border-slate-600 bg-slate-700/40"
+      ];
+
+      rankingSesi.forEach((p, idx) => {
+        let menit = Math.floor(p.waktuDetik / 60);
+        let detik = p.waktuDetik % 60;
+        let waktuFormat = `${menit}m ${detik}s`;
+
+        listContainer.innerHTML += `
+          <div class="p-3.5 rounded-xl border ${borderColors[idx] || borderColors[3]} flex items-center justify-between gap-2 shadow-md">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-2xl shrink-0">${medalIcons[idx] || (idx + 1)}</span>
+              <div class="truncate">
+                <div class="font-bold text-white text-sm md:text-base truncate flex items-center gap-1.5">
+                  <span>${p.nama}</span>
+                  <span class="text-cyan-400 font-black">- ${p.benar} Benar (${p.soalTerjawabFormat}) -</span>
+                  <span class="text-yellow-300 font-semibold">${waktuFormat}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      const btnLanjut = document.getElementById("btnLanjutDariHasil");
+      if (siswaAntrean.length > 0) {
+        btnLanjut.innerText = `LANJUT KE SESI ${sesiKe + 1} ➡️`;
+      } else {
+        btnLanjut.innerText = `LIHAT PAPAN PERINGKAT AKHIR 🏆`;
+      }
+
+      const modal = document.getElementById("hasilSesiModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function lanjutSetelahHasilSesi() {
+      stopPopupSound();
+      const modal = document.getElementById("hasilSesiModal");
+      modal.classList.remove("flex");
+      modal.classList.add("hidden");
+
+      if (siswaAntrean.length > 0) {
+        sesiKe++;
+        bukaPersiapanSesi();
+      } else {
+        selesaikanSemuaSesi();
+      }
+    }
+
+    async function kirimKeSpreadsheet(results) {
+      try {
+        await fetch(API_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "saveResults", results: results })
+        });
+      } catch (e) {
+        console.log("Gagal sync data:", e);
+      }
+    }
+
+    function selesaikanSemuaSesi() {
+      isGameRunning = false;
+      clearInterval(timerInterval);
+      stopBGM();
+      stopPopupSound();
+      tampilkanLeaderboard();
+    }
+
+    function tampilkanLeaderboard() {
+      document.getElementById("gameContainer").classList.add("hidden");
+
+      document.getElementById("leaderboardModal").classList.remove("hidden");
+      document.getElementById("leaderboardModal").classList.add("flex");
+
+      hasilSemuaSesi.sort((a, b) => {
+        if (b.skorAkhir === "Absen") return -1;
+        if (a.skorAkhir === "Absen") return 1;
+        if (b.skorAkhir !== a.skorAkhir) return b.skorAkhir - a.skorAkhir;
+        if (b.totalJawab !== a.totalJawab) return b.totalJawab - a.totalJawab;
+        return a.waktuDetik - b.waktuDetik;
+      });
+
+      const tbody = document.getElementById("leaderboardBody");
+      tbody.innerHTML = "";
+
+      hasilSemuaSesi.forEach((r, idx) => {
+        let menit = Math.floor(r.waktuDetik / 60);
+        let detik = r.waktuDetik % 60;
+        let waktuStr = r.skorAkhir === "Absen" ? "-" : `${menit}m ${detik}s`;
+
+        tbody.innerHTML += `
+          <tr class="border-b border-slate-700/60">
+            <td class="p-3 font-bold">${idx + 1}</td>
+            <td class="p-3 font-semibold text-cyan-300">${r.nama}</td>
+            <td class="p-3">${r.soalTerjawabFormat}</td>
+            <td class="p-3">${r.tampilSkor}</td>
+            <td class="p-3 text-slate-400">${waktuStr}</td>
+          </tr>
+        `;
+      });
+    }
+
+    async function triggerResetGame() {
+      if (!confirm("Apakah Anda yakin ingin mereset sesi? Semua data Nilai, Soal Terjawab, dan Timer di database Spreadsheet akan terhapus bersih!")) {
+        return;
+      }
+
+      const resetBtns = document.querySelectorAll(".btn-reset-game");
+      resetBtns.forEach(btn => {
+        btn.disabled = true;
+        btn.innerHTML = "⏳ Mereset...";
+      });
+
+      try {
+        const response = await fetch(API_URL + "?action=resetGameData&t=" + Date.now());
+        const result = await response.json();
+
+        if (result && result.status === "success") {
+          alert("Data di database berhasil direset!");
+          location.reload();
+        } else {
+          throw new Error(result.message || "Respon server tidak valid");
+        }
+      } catch (e) {
+        alert("Gagal mereset database. Pastikan Code.gs sudah diperbarui dan di-Deploy ulang!");
+        resetBtns.forEach(btn => {
+          btn.disabled = false;
+          btn.innerHTML = "🔄 Reset";
+        });
+      }
+    }
+
+    function cetakJPG() {
+      prosesDownloadJPG("jpgContent", "Hasil_Peringkat_Simulasi_Ulangan.jpg");
+    }
+  </script>
+</body>
+</html>
