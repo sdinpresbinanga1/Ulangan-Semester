@@ -146,7 +146,7 @@
   <div id="persiapanModal" class="fixed inset-0 bg-slate-950/95 z-40 hidden flex-col items-center justify-center p-8">
     <div class="glass-card p-8 rounded-2xl max-w-2xl w-full text-center space-y-6 shadow-2xl shadow-cyan-500/10">
       <h2 id="infoSesiTitle" class="text-3xl font-black text-yellow-400">SESI 1 - BERSIAP</h2>
-      <p class="text-slate-300 text-sm">Daftar peserta pada sesi ini (masing-masing memiliki panel soal & keyboard terpisah):</p>
+      <p class="text-slate-300 text-sm">Daftar peserta pada sesi ini (setiap soal mendapat 2x kesempatan menjawab secara acak):</p>
 
       <div id="listSiswaPersiapan" class="grid grid-cols-2 gap-3 text-lg font-bold"></div>
 
@@ -233,6 +233,7 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbwjpY7wRi6eQBQDvqpcwEFgPKWF5jbXygWBPXmSnEqaX2ThHJpXodXiYtzL1g1iBQ9l4w/exec";
     const PDF_CATATAN_URL = "Catatan.pdf";
     const DURASI_SESI_DETIK = 240; // 4 Menit
+    const MAX_KESEMPATAN_PER_SOAL = 2; // Setiap soal muncul maksimal 2 kali (2 putaran acak)
 
     let bankSoal = [];
     let semuaSiswa = [];
@@ -689,12 +690,14 @@
           border: theme.border,
           benar: 0,
           totalJawab: 0,
+          putaran: 1,
+          selesaiSemuaPutaran: false,
           soalDipakai: [...bankSoal].sort(() => Math.random() - 0.5),
           soalIndex: 0
         };
       });
 
-      document.getElementById("infoSesiHeader").innerText = `Sesi ${sesiKe} • Pilihan Ganda & Esai`;
+      document.getElementById("infoSesiHeader").innerText = `Sesi ${sesiKe} • 2x Kesempatan Soal Acak`;
       renderScoreStrip();
       renderSoal();
       startTimer();
@@ -721,7 +724,7 @@
             <div class="glass-card px-3 py-1.5 rounded-xl border ${theme.border} flex items-center justify-between gap-2 text-xs">
               <span class="font-bold ${theme.accent} truncate">${p.nama}</span>
               <span class="bg-slate-900 px-2 py-0.5 rounded font-black text-white shrink-0 border border-slate-700">
-                Benar: ${p.benar} | Jawab: ${p.totalJawab}
+                Benar: ${p.benar} | Jawab: ${p.totalJawab}/${bankSoal.length * MAX_KESEMPATAN_PER_SOAL}
               </span>
             </div>
           `;
@@ -817,11 +820,12 @@
         const p = pemainAktif[pIdx];
         const currentSoal = p.soalDipakai[p.soalIndex];
 
-        if (!currentSoal) {
+        if (p.selesaiSemuaPutaran || !currentSoal) {
           grid.innerHTML += `
-            <div class="glass-card p-3 rounded-2xl border ${theme.border} flex flex-col items-center justify-center text-center h-full">
-              <h3 class="font-bold text-white text-sm mb-1">${p.nama}</h3>
-              <p class="text-yellow-400 font-black text-sm">Selesai</p>
+            <div class="glass-card p-3 rounded-2xl border ${theme.border} flex flex-col items-center justify-center text-center h-full space-y-1.5">
+              <h3 class="font-bold text-white text-sm">${p.nama}</h3>
+              <p class="text-yellow-400 font-black text-base">✅ Selesai (2x Putaran)</p>
+              <p class="text-slate-300 text-xs">Benar: <span class="text-emerald-400 font-bold">${p.benar}</span> dari ${p.totalJawab} soal</p>
             </div>
           `;
           continue;
@@ -831,6 +835,8 @@
         const typeBadge = isEsai
           ? `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">ESAI</span>`
           : `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">PG</span>`;
+
+        const putaranBadge = `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">Putaran ${p.putaran}/${MAX_KESEMPATAN_PER_SOAL}</span>`;
 
         const fbText = feedbackMsgs[slotIdx];
         const fbHtml = fbText
@@ -864,9 +870,10 @@
         grid.innerHTML += `
           <div id="panelPeserta_${slotIdx}" class="glass-card p-2.5 rounded-2xl border ${theme.border} flex flex-col h-full overflow-hidden shadow-lg">
             <div class="flex items-center justify-between gap-1 mb-1 shrink-0 pb-1 border-b border-slate-700/80">
-              <div class="flex items-center gap-1.5 min-w-0">
+              <div class="flex items-center gap-1 min-w-0">
                 <span class="text-xs font-extrabold ${theme.accent} truncate">${p.nama}</span>
                 ${typeBadge}
+                ${putaranBadge}
               </div>
               <span class="text-[10px] text-slate-300 font-bold shrink-0 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-700">
                 #${p.totalJawab + 1}
@@ -1074,6 +1081,8 @@
     }
 
     function advanceQuestionForPlayer(p, slotIdx, isCorrect, customFeedback) {
+      if (p.selesaiSemuaPutaran) return;
+
       p.totalJawab++;
       if (isCorrect) {
         p.benar++;
@@ -1089,18 +1098,32 @@
 
       p.soalIndex++;
       if (p.soalIndex >= p.soalDipakai.length) {
-        p.soalDipakai = [...bankSoal].sort(() => Math.random() - 0.5);
-        p.soalIndex = 0;
+        if (p.putaran < MAX_KESEMPATAN_PER_SOAL) {
+          // Putaran ke-2: acak ulang seluruh soal dari database untuk kesempatan ke-2
+          p.putaran++;
+          p.soalDipakai = [...bankSoal].sort(() => Math.random() - 0.5);
+          p.soalIndex = 0;
+        } else {
+          // Sudah menyelesaikan 2x putaran soal di database
+          p.selesaiSemuaPutaran = true;
+        }
       }
 
       renderScoreStrip();
       renderSoal();
+
+      // Jika semua peserta aktif sudah menyelesaikan 2x putaran sebelum waktu habis, akhiri sesi
+      if (pemainAktif.length > 0 && pemainAktif.every(pl => pl.selesaiSemuaPutaran)) {
+        setTimeout(() => {
+          if (isGameRunning) akhiriSesi();
+        }, 600);
+      }
     }
 
     function jawabPilihanGanda(playerIdx, optIdx) {
       if (!isGameRunning) return;
       const p = pemainAktif[playerIdx];
-      if (!p) return;
+      if (!p || p.selesaiSemuaPutaran) return;
       const soal = p.soalDipakai[p.soalIndex];
       if (!soal || soal.type !== "pg") return;
 
@@ -1117,6 +1140,7 @@
       const pIdx = pemainAktif.findIndex(pl => pl.slotIdx === slotIdx);
       if (pIdx === -1) return;
       const p = pemainAktif[pIdx];
+      if (p.selesaiSemuaPutaran) return;
       const soal = p.soalDipakai[p.soalIndex];
       if (!soal || soal.type !== "esai") return;
 
