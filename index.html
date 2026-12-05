@@ -180,7 +180,7 @@
         <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
         <h2 class="text-sm font-black text-yellow-400 tracking-wide" id="infoSesiHeader">Sesi 1</h2>
       </div>
-      <div class="text-2xl font-black tracking-widest text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]" id="timer">06:00</div>
+      <div class="text-2xl font-black tracking-widest text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]" id="timer">03:00</div>
       <div class="flex items-center gap-2">
         <button onclick="triggerResetGame()" class="btn-reset-game bg-red-600/80 hover:bg-red-600 text-white text-[11px] px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1 shadow border border-red-500/30">
           🔄 Reset
@@ -232,6 +232,7 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwjpY7wRi6eQBQDvqpcwEFgPKWF5jbXygWBPXmSnEqaX2ThHJpXodXiYtzL1g1iBQ9l4w/exec";
     const PDF_CATATAN_URL = "Catatan.pdf";
+    const DURASI_SESI_DETIK = 180; // 3 Menit
 
     let bankSoal = [];
     let semuaSiswa = [];
@@ -239,7 +240,7 @@
     let pemainAktif = [];
     let sesiKe = 1;
     let timerInterval = null;
-    let waktuDetik = 360;
+    let waktuDetik = DURASI_SESI_DETIK;
     let hasilSemuaSesi = [];
     let kelompokSementara = [];
     let isGameRunning = false;
@@ -736,7 +737,6 @@
         .replace(/"/g, "&quot;");
     }
 
-    // Tanda "|" selalu berada tepat di belakang tulisan yang sudah diketik
     function renderEssayWithCaretHtml(slotIdx) {
       const raw = essayBuffers[slotIdx] || "";
       if (raw.length === 0) {
@@ -1135,7 +1135,7 @@
 
     function startTimer() {
       clearInterval(timerInterval);
-      waktuDetik = 360;
+      waktuDetik = DURASI_SESI_DETIK;
       updateTimerDisplay();
 
       timerInterval = setInterval(() => {
@@ -1171,7 +1171,7 @@
       stopBGM();
       isGameRunning = false;
 
-      const durasiSesi = 360 - waktuDetik;
+      const durasiSesi = DURASI_SESI_DETIK - waktuDetik;
 
       let dataHasilSesi = pemainAktif.map(p => {
         return {
